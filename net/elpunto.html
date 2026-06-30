@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- Metadatos PWA -->
+    <meta name="theme-color" content="#F2F2F7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="El Punto">
+    <link rel="apple-touch-icon" href="logo-punto.jpg">
+    <link id="dynamic-manifest" rel="manifest" href="">
+    
+    <title>Menú - El Punto</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    
+    <script>
+        tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] }, colors: { ios: { bg: '#F2F2F7', blue: '#007AFF', text: '#1C1C1E', gray: '#8E8E93' } } } } }
+    </script>
+    
+    <style>
+        body { background-color: #F2F2F7; -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .ios-blur { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+        .modal-blur { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+        .scroll-mt-safe { scroll-margin-top: 140px; }
+    </style>
+</head>
+<body class="font-sans text-ios-text antialiased pb-32">
+
+    <div class="max-w-md mx-auto relative min-h-screen bg-ios-bg shadow-2xl overflow-hidden flex flex-col">
+        
+        <header class="sticky top-0 z-30 ios-blur border-b border-gray-200/60 pt-safe">
+            <div class="px-4 pt-4 pb-2 flex justify-between items-center">
+                <div>
+                    <p class="text-[11px] font-bold text-ios-gray uppercase tracking-widest mb-0.5">Déjate Consentir</p>
+                    <h1 class="text-3xl font-extrabold tracking-tight text-gray-900">El Punto</h1>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="showInstallPrompt()" class="w-10 h-10 bg-blue-50 text-ios-blue rounded-full flex items-center justify-center active:scale-90 transition-transform shadow-sm border border-blue-100">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    </button>
+                    <div class="w-14 h-14 bg-white rounded-full shadow-sm border border-gray-100 flex items-center justify-center overflow-hidden shrink-0">
+                        <img src="logo-punto.jpg" alt="Logo" class="w-full h-full object-contain p-1" onerror="this.onerror=null; this.src='logo-punto.jpg.jpg';">
+                    </div>
+                </div>
+            </div>
+            <div class="overflow-x-auto no-scrollbar flex space-x-2 py-3 px-4" id="category-nav"></div>
+        </header>
+
+        <div id="local-warning" class="hidden bg-yellow-50 border border-yellow-200 text-yellow-800 p-3 text-xs mx-4 mt-4 rounded-xl shadow-sm font-medium">
+            ⚠️ Modo local: Sube este archivo a internet (ej. Netlify/GitHub) para ver el menú real y usar GPS.
+        </div>
+
+        <main class="flex-1" id="menu-container"></main>
+
+        <div id="floating-cart" class="fixed bottom-6 left-0 right-0 z-40 mx-auto max-w-md px-4 transition-transform duration-500 transform translate-y-[150%]">
+            <button onclick="toggleCartModal(true)" class="w-full ios-blur bg-ios-text/95 text-white rounded-2xl p-4 flex items-center justify-between shadow-[0_8px_30px_rgba(0,0,0,0.12)] active:scale-95 transition-all">
+                <div class="flex items-center space-x-3">
+                    <div class="relative">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+                        <span id="cart-badge" class="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold h-5 w-5 flex items-center justify-center rounded-full border-2 border-ios-text">0</span>
+                    </div>
+                    <span class="font-semibold text-sm">Ver orden</span>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <span id="cart-total" class="font-bold text-lg">$0.00</span>
+                </div>
+            </button>
+        </div>
+
+        <div id="cart-modal" class="fixed inset-0 z-50 flex flex-col justify-end pointer-events-none">
+            <div id="cart-backdrop" class="absolute inset-0 bg-white/90 opacity-0 transition-opacity duration-300" onclick="toggleCartModal(false)"></div>
+            <div id="cart-sheet" class="bg-ios-bg w-full h-full max-w-md mx-auto shadow-2xl transform translate-y-full transition-transform duration-300 ease-out pointer-events-auto flex flex-col relative">
+                <div class="flex items-center justify-between p-4 bg-white border-b border-gray-200 shrink-0 pt-safe">
+                    <button onclick="toggleCartModal(false)" class="text-ios-blue font-medium active:opacity-70">Cerrar</button>
+                    <h2 class="font-bold text-lg text-gray-900">Tu Pedido</h2>
+                    <button onclick="clearCart()" class="text-red-500 text-sm font-medium active:opacity-70">Vaciar</button>
+                </div>
+                <div class="flex-1 overflow-y-auto p-4 space-y-6 no-scrollbar">
+                    <div id="cart-items" class="space-y-3"></div>
+                    <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3 pb-6">
+                        <h3 class="font-bold text-gray-900 text-[15px] mb-1">Datos de Entrega</h3>
+                        <input type="text" id="cliente-nombre" placeholder="Nombre *" class="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-ios-blue border border-gray-200">
+                        <div class="flex gap-2">
+                            <input type="text" id="cliente-direccion" placeholder="Dirección *" class="flex-1 bg-gray-50 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-ios-blue border border-gray-200">
+                            <button onclick="obtenerUbicacion()" class="bg-blue-50 text-ios-blue px-3.5 rounded-xl border border-blue-100 shadow-sm">📍</button>
+                        </div>
+                        <p id="ubicacion-status" class="text-xs hidden ml-1 font-medium text-ios-blue"></p>
+                        <input type="hidden" id="cliente-ubicacion-link" value="">
+                        <input type="text" id="cliente-referencia" placeholder="Referencia" class="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-ios-blue border border-gray-200">
+                        <textarea id="cliente-notas" placeholder="Notas" class="w-full bg-gray-50 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-ios-blue border border-gray-200" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="bg-white p-5 pb-safe border-t border-gray-200 shrink-0">
+                    <div class="flex justify-between text-sm text-gray-500 mb-1"><span>Subtotal</span><span id="cart-modal-subtotal">$0.00</span></div>
+                    <div class="flex justify-between text-sm text-gray-500 mb-3"><span>Envío</span><span>$10.00</span></div>
+                    <div class="flex justify-between items-end mb-4 pt-2 border-t border-gray-200">
+                        <span class="font-bold text-lg text-gray-900">Total</span>
+                        <span id="cart-modal-total" class="font-black text-2xl text-ios-text">$0.00</span>
+                    </div>
+                    <p id="form-error" class="text-red-500 text-xs font-semibold text-center hidden mb-2">Ingresa nombre y dirección.</p>
+                    <button onclick="enviarPedidoWhatsApp()" class="w-full bg-[#25D366] text-white font-bold text-lg py-3.5 rounded-xl active:scale-95 shadow-md">Enviar pedido</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRf3dVHW5xBxLnfhZCnwcNyqoYqdU6MSMVqT_TE9MWZxR_ICziI4wEk6vUBELxNcdU-9_wbr1RWRXW_/pub?output=csv";
+        const WHATSAPP_NUMBER = "522831205225";
+        let allItems = [], groupedMenu = {}, categories = [], cart = {}, deferredPrompt;
+
+        function init() {
+            if (window.location.protocol === 'file:') document.getElementById('local-warning').classList.remove('hidden');
+            Papa.parse(SHEET_CSV_URL, { download: true, header: true, skipEmptyLines: true, complete: (res) => processData(res.data) });
+            injectManifest();
+        }
+
+        function processData(rawData) {
+            rawData.forEach((item, index) => {
+                const cat = (item.Categoría || item.Categoria || 'Otros').trim();
+                const nombre = (item.Nombre || '').trim();
+                const precio = parseFloat(String(item.Precio || item['Precio del Plato'] || 0).replace(/[^0-9.]/g, ''));
+                if (nombre && precio > 0) {
+                    const obj = { id: index, cat, nombre, desc: item.Descripción || item.Descripcion || '', precio, img: item.Imagen || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=300&q=80' };
+                    allItems.push(obj);
+                    if (!groupedMenu[cat]) groupedMenu[cat] = [];
+                    groupedMenu[cat].push(obj);
+                }
+            });
+            const allCats = Object.keys(groupedMenu);
+            categories = allCats.includes('Destacados') ? ['Destacados', ...allCats.filter(c => c !== 'Destacados')] : allCats;
+            renderMenu();
+        }
+
+        function renderMenu() {
+            const nav = document.getElementById('category-nav');
+            const main = document.getElementById('menu-container');
+            nav.innerHTML = categories.map((cat, i) => `<button onclick="scrollToCat('${cat}')" class="px-4 py-1.5 rounded-full text-sm font-semibold whitespace-nowrap ${i==0?'bg-black text-white':'bg-white text-gray-600 border'}">${cat}</button>`).join('');
+            
+            main.innerHTML = categories.map(cat => `
+                <div id="sec-${cat}" class="p-4 scroll-mt-safe">
+                    <h2 class="text-xl font-bold mb-3">${cat}</h2>
+                    <div class="${cat === 'Destacados' ? 'flex overflow-x-auto space-x-3 snap-x no-scrollbar' : 'space-y-3'}">
+                        ${groupedMenu[cat].map(i => `
+                            <div class="${cat === 'Destacados' ? 'snap-start w-40 shrink-0 bg-white p-3 rounded-2xl shadow-sm' : 'bg-white p-3 rounded-2xl flex gap-3 shadow-sm'}" onclick="addToCart('${i.nombre}', ${i.precio}, '${i.img}')">
+                                <img src="${i.img}" class="${cat === 'Destacados' ? 'w-full h-24 object-cover rounded-xl mb-2' : 'w-20 h-20 rounded-xl object-cover shrink-0'}">
+                                <div><h3 class="font-bold text-sm leading-tight">${i.nombre}</h3><p class="text-xs text-gray-500 mt-1">${i.precio.toFixed(2)}</p></div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function scrollToCat(cat) { document.getElementById('sec-'+cat).scrollIntoView({behavior:'smooth'}); }
+        function addToCart(n, p, i) { cart[n] = cart[n] ? {...cart[n], qty: cart[n].qty+1} : {precio:p, img:i, qty:1}; updateCartUI(); }
+        function updateCartUI() {
+            let total = 0, count = 0;
+            Object.values(cart).forEach(i => { total += i.precio*i.qty; count += i.qty; });
+            document.getElementById('floating-cart').classList.toggle('translate-y-[150%]', count === 0);
+            document.getElementById('cart-badge').innerText = count;
+            document.getElementById('cart-total').innerText = `$${total.toFixed(2)}`;
+        }
+        function toggleCartModal(s) { document.getElementById('cart-modal').classList.toggle('pointer-events-none', !s); document.getElementById('cart-backdrop').classList.toggle('opacity-100', s); document.getElementById('cart-sheet').classList.toggle('translate-y-full', !s); if(s) renderCart(); }
+        function renderCart() {
+            let html = '', total = 0;
+            Object.keys(cart).forEach(n => { total += cart[n].precio * cart[n].qty; html += `<div class="flex items-center gap-3"><img src="${cart[n].img}" class="w-12 h-12 rounded-lg object-cover"><div class="flex-1 text-sm font-bold">${n} x${cart[n].qty}</div><div class="font-bold">$${(cart[n].precio*cart[n].qty).toFixed(2)}</div></div>`; });
+            document.getElementById('cart-items').innerHTML = html;
+            document.getElementById('cart-modal-subtotal').innerText = `$${total.toFixed(2)}`;
+            document.getElementById('cart-modal-total').innerText = `$${(total+10).toFixed(2)}`;
+        }
+        function clearCart() { cart = {}; updateCartUI(); toggleCartModal(false); }
+        function obtenerUbicacion() { navigator.geolocation.getCurrentPosition(p => { document.getElementById('cliente-ubicacion-link').value = `https://www.google.com/maps?q=${p.coords.latitude},${p.coords.longitude}`; document.getElementById('ubicacion-status').classList.remove('hidden'); document.getElementById('ubicacion-status').innerText = '✅ Ubicación OK'; }); }
+        function enviarPedidoWhatsApp() {
+            if(!document.getElementById('cliente-nombre').value) return document.getElementById('form-error').classList.remove('hidden');
+            let msg = 'Pedido:\n' + Object.keys(cart).map(n => `${cart[n].qty}x ${n}`).join('\n') + `\nTotal: ${document.getElementById('cart-modal-total').innerText}\nNombre: ${document.getElementById('cliente-nombre').value}\nDir: ${document.getElementById('cliente-direccion').value}`;
+            window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`);
+        }
+        function injectManifest() { /* ... */ }
+        function showInstallPrompt() { /* ... */ }
+        window.onload = init;
+    </script>
+</body>
+</html>
